@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Sudoku Paul</title>
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root {
+    --bg:#ffffff; --fg:#111; --muted:#56606e;
+    --accent:#1a73e8; --grid:#e6e9ef; --gridBold:#c9d1e4;
+    --ok:#0a8a2a; --err:#d93025; --card:#f7f9fc;
+  }
+  [data-theme="dark"] {
+    --bg:#0f1115; --fg:#e9ecf1; --muted:#9aa6b2;
+    --accent:#63a4ff; --grid:#2a2f3a; --gridBold:#4b5361;
+    --ok:#7ddc8d; --err:#ff6b6b; --card:#151923;
+  }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  header { padding:14px 16px; font-weight:700; font-size:18px; display:flex; gap:10px; align-items:center;
+    border-bottom:1px solid var(--gridBold); position:sticky; top:0; background:var(--bg); z-index:5; }
+  header .spacer { flex:1; }
+  header .iconbtn { background:none; border:1px solid var(--gridBold); padding:8px 10px; border-radius:12px; color:var(--fg); }
+  .screen { padding:12px 14px 72px; } /* bottom padding for banner */
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+  .tag { padding:6px 10px; border-radius:999px; background:rgba(26,115,232,.12); color:var(--accent); font-weight:600; }
+  /* Home */
+  .homeCards { max-width:680px; margin: 14px auto; display:grid; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--gridBold); border-radius:16px; padding:12px 14px; }
+  .bigbtn { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-radius:16px;
+    border:1px solid var(--gridBold); background:transparent; color:var(--fg); font-weight:800; font-size:18px; }
+  .pill { padding:6px 10px; border-radius:999px; border:1px solid var(--gridBold); font-size:12px; opacity:.85; }
+  /* Sudoku grid */
+  .boardWrap { max-width: min(92vw, 540px); margin: 0 auto 10px; aspect-ratio:1/1; background:var(--bg); }
+  .board { display:grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); gap:0; width:100%; height:100%; border:2px solid var(--gridBold); }
+  .cell { display:flex; align-items:center; justify-content:center; border: 0.5px solid var(--grid);
+    font-size: calc(10px + 2.2vmin); user-select:none; -webkit-user-select:none; transition: background .12s; }
+  .cell.fixed { font-weight:700; }
+  .cell.sel { background: rgba(26,115,232,.18); }
+  .cell.same { background: rgba(255,200,0,.20); } /* highlight same numbers */
+  .boldTop { border-top: 2px solid var(--gridBold) !important; }
+  .boldLeft { border-left: 2px solid var(--gridBold) !important; }
+  .boldRight { border-right: 2px solid var(--gridBold) !important; }
+  .boldBottom { border-bottom: 2px solid var(--gridBold) !important; }
+  .numpad { display:grid; grid-template-columns: repeat(9, 1fr); gap:8px; max-width:min(92vw,540px); margin:8px auto; }
+  .numpad button { padding:12px 0; font-size:18px; border-radius:10px; border:1px solid var(--gridBold); background:transparent; color:var(--fg); }
+  .bar { display:flex; align-items:center; gap:10px; max-width:min(92vw,540px); margin:8px auto; }
+  .bar button, .bar .switch { flex:1; padding:10px; border-radius:10px; background:transparent; border:1px solid var(--gridBold); color:var(--fg); }
+  .icon { margin-right:6px; }
+  /* Modal level select */
+  .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.35); z-index:30; }
+  .modal .panel { width:min(92vw,520px); background:var(--bg); border:1px solid var(--gridBold); border-radius:16px; padding:16px; }
+  .panel h3 { margin:6px 0 10px; }
+  .panel .levels { display:grid; gap:8px; }
+  .panel .levels button { padding:12px; border-radius:12px; border:1px solid var(--gridBold); background:transparent; color:var(--fg); font-weight:700; }
+  /* History */
+  .hist { max-width:min(92vw,540px); margin:0 auto; }
+  .hist .entry { padding:10px; border:1px solid var(--gridBold); border-radius:12px; margin:8px 0; display:flex; justify-content:space-between; }
+  /* Banner */
+  .banner { position:fixed; bottom:0; left:0; right:0; height:56px; background: rgba(26,115,232,.10); border-top:1px solid var(--gridBold);
+    display:flex; align-items:center; justify-content:center; z-index:10; }
+  .banner span { font-size:13px; font-weight:700; color:#3a4a5a; }
+</style>
+</head>
+<body>
+<header>
+  <button id="btnHome" class="iconbtn">🏠</button>
+  <div class="spacer"></div>
+  <button id="btnThemes" class="iconbtn">🎨 Teme</button>
+  <button id="btnHistory" class="iconbtn">🏆 Istoric</button>
+  <button id="btnSettings" class="iconbtn">⚙️</button>
+</header>
+
+<!-- HOME -->
+<div id="screenHome" class="screen">
+  <div class="homeCards">
+    <div class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:800; font-size:22px;">SUDOKU PAUL</div>
+          <div style="opacity:.8;">Joc logic clasic • nivele • scor & istoric</div>
+        </div>
+        <div class="pill" id="homeBest">Best: –</div>
+      </div>
+      <div style="height:10px;"></div>
+      <button id="homePlay" class="bigbtn">Joacă Sudoku <span>▶️</span></button>
+    </div>
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px;">Moduri rapide</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+        <button class="bigbtn" data-level="Beginner">Beginner</button>
+        <button class="bigbtn" data-level="Easy">Easy</button>
+        <button class="bigbtn" data-level="Medium">Medium</button>
+        <button class="bigbtn" data-level="Hard">Hard</button>
+        <button class="bigbtn" data-level="Expert">Expert</button>
+        <button class="bigbtn" data-level="Master">Master</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUDOKU -->
+<div id="screenSudoku" class="screen" style="display:none;">
+  <div class="row">
+    <div class="tag" id="levelTag">Easy</div>
+    <div>⭐ <span id="score">0</span></div>
+    <div>⏱️ <span id="timer">0</span>s</div>
+    <div>❤️ <span id="lives">3</span>/3</div>
+  </div>
+  <div class="boardWrap">
+    <div class="board" id="board"></div>
+  </div>
+  <div class="bar">
+    <button id="eraseBtn">🧽 Erase</button>
+    <button id="hintBtn">💡 Hint</button>
+    <button id="newBtn">🆕 New</button>
+  </div>
+  <div class="numpad" id="numpad"></div>
+</div>
+
+<!-- THEMES -->
+<div id="screenThemes" class="screen" style="display:none;">
+  <h3>Teme</h3>
+  <div class="card">
+    <div class="row">
+      <div>Mod întunecat</div>
+      <label class="switch"><input type="checkbox" id="darkToggle"></label>
+    </div>
+    <div style="opacity:.8;">Comută între lumina și întuneric. Se salvează local.</div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div id="screenHistory" class="screen" style="display:none;">
+  <h3>Istoric & Rank</h3>
+  <div class="card" id="histSummary">Nu există încă jocuri.</div>
+  <div class="hist" id="historyList"></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="screenSettings" class="screen" style="display:none;">
+  <h3>Setări</h3>
+  <div class="card">
+    <button id="btnRate" class="bigbtn">Lasă o recenzie ⭐⭐⭐⭐⭐</button>
+  </div>
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:8px;">Social</div>
+    <div style="display:grid; gap:8px;">
+      <div class="row"><span>Instagram:</span><input id="ig" placeholder="@nume" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--gridBold);background:transparent;color:var(--fg)"></div>
+      <div class="row"><span>Facebook:</span><input id="fb" placeholder="profil" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--gridBold);background:transparent;color:var(--fg)"></div>
+      <button id="saveSocial" class="bigbtn">Salvează linkuri</button>
+      <div class="row">
+        <a id="openIg" class="pill" href="#" target="_blank">Deschide Instagram</a>
+        <a id="openFb" class="pill" href="#" target="_blank">Deschide Facebook</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL MODAL -->
+<div id="levelModal" class="modal">
+  <div class="panel">
+    <h3>NOU JOC?</h3>
+    <div class="levels">
+      <button data-level="Master">Master</button>
+      <button data-level="Expert">Expert</button>
+      <button data-level="Hard">Hard</button>
+      <button data-level="Medium">Medium</button>
+      <button data-level="Easy">Easy</button>
+      <button data-level="Beginner">Beginner</button>
+      <button id="cancelLevel">Anulează</button>
+    </div>
+  </div>
+</div>
+
+<div class="banner"><span>Ad Banner (Test) — aici va fi AdMob în aplicația nativă</span></div>
+
+<script>
+// Router
+const screens = {
+  home: document.getElementById('screenHome'),
+  sudoku: document.getElementById('screenSudoku'),
+  themes: document.getElementById('screenThemes'),
+  history: document.getElementById('screenHistory'),
+  settings: document.getElementById('screenSettings'),
+};
+function show(name){ Object.values(screens).forEach(s=>s.style.display='none'); screens[name].style.display='block'; }
+document.getElementById('btnHome').onclick=()=>show('home');
+document.getElementById('btnThemes').onclick=()=>show('themes');
+document.getElementById('btnHistory').onclick=()=>{ renderHistory(); show('history'); };
+document.getElementById('btnSettings').onclick=()=>show('settings');
+document.getElementById('homePlay').onclick=()=>{ openLevelModal(); };
+document.querySelectorAll('.homeCards .bigbtn[data-level]').forEach(b=>b.onclick=()=>startLevel(b.dataset.level));
+
+// Theme
+const darkToggle = document.getElementById('darkToggle');
+function applyTheme(){ const t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t==='dark'?'dark':''); darkToggle.checked=(t==='dark'); }
+applyTheme();
+darkToggle.onchange = ()=>{ localStorage.setItem('theme', darkToggle.checked ? 'dark':'light'); applyTheme(); };
+
+// Social
+const ig = document.getElementById('ig'); const fb = document.getElementById('fb');
+function loadSocial(){ ig.value = localStorage.getItem('ig') || ''; fb.value = localStorage.getItem('fb') || ''; updateSocialLinks(); }
+function updateSocialLinks(){ const igLink = ig.value ? ('https://instagram.com/'+ig.value.replace('@','')) : '#'; const fbLink = fb.value ? ('https://facebook.com/'+fb.value) : '#'; document.getElementById('openIg').href = igLink; document.getElementById('openFb').href = fbLink; }
+document.getElementById('saveSocial').onclick=()=>{ localStorage.setItem('ig', ig.value); localStorage.setItem('fb', fb.value); updateSocialLinks(); alert('Salvat!'); };
+loadSocial();
+
+// Level modal
+const levelModal = document.getElementById('levelModal');
+function openLevelModal(){ levelModal.style.display='flex'; }
+function closeLevelModal(){ levelModal.style.display='none'; }
+document.getElementById('cancelLevel').onclick=()=>closeLevelModal();
+levelModal.addEventListener('click', (e)=>{ if(e.target===levelModal) closeLevelModal(); });
+levelModal.querySelectorAll('button[data-level]').forEach(b=>b.onclick=()=>{ startLevel(b.dataset.level); closeLevelModal(); });
+
+// Sudoku
+const levelTag = document.getElementById('levelTag');
+const livesEl = document.getElementById('lives'); const scoreEl = document.getElementById('score'); const timerEl = document.getElementById('timer');
+const boardEl = document.getElementById('board'); const numpadEl = document.getElementById('numpad');
+let selected = null; let lives = 3, score = 0, startTime = Date.now(); let fixed = new Set(); let values = [];
+const solution = [
+ [5,3,4,6,7,8,9,1,2],
+ [6,7,2,1,9,5,3,4,8],
+ [1,9,8,3,4,2,5,6,7],
+ [8,5,9,7,6,1,4,2,3],
+ [4,2,6,8,5,3,7,9,1],
+ [7,1,3,9,2,4,8,5,6],
+ [9,6,1,5,3,7,2,8,4],
+ [2,8,7,4,1,9,6,3,5],
+ [3,4,5,2,8,6,1,7,9]
+];
+function genFixed(level){
+  const counts = {Beginner:45, Easy:40, Medium:34, Hard:28, Expert:24, Master:22};
+  const need = counts[level] || 40; let pos = []; for(let r=0;r<9;r++) for(let c=0;c<9;c++) pos.push([r,c]);
+  pos.sort(()=>Math.random()-0.5); fixed = new Set(pos.slice(0,need).map(p=>p[0]+','+p[1]));
+}
+function startLevel(level){
+  levelTag.textContent = level; score=0; lives=3; selected=null; scoreEl.textContent=0; livesEl.textContent=3; timerEl.textContent=0;
+  startTime = Date.now(); values = Array.from({length:9}, ()=>Array(9).fill(null)); genFixed(level); drawBoard(); show('sudoku');
+}
+setInterval(()=>{ timerEl.textContent = Math.floor((Date.now()-startTime)/1000); }, 1000);
+
+function drawBoard(highlightValue=null){
+  boardEl.innerHTML = '';
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const cell = document.createElement('div'); const key = `${r},${c}`; const isFixed = fixed.has(key);
+      cell.className = 'cell ' + (isFixed?'fixed':'edit');
+      if(r%3===0) cell.classList.add('boldTop'); if(c%3===0) cell.classList.add('boldLeft'); if(r===8) cell.classList.add('boldBottom'); if(c===8) cell.classList.add('boldRight');
+      const val = isFixed ? solution[r][c] : (values[r][c] ?? ''); cell.textContent = val;
+      if(highlightValue && val === highlightValue) cell.classList.add('same');
+      cell.addEventListener('click',()=>{ selectCell(r,c); });
+      boardEl.appendChild(cell);
+    }
+  }
+  if(selected){ const idx = selected.r*9 + selected.c; boardEl.children[idx].classList.add('sel'); }
+}
+function selectCell(r,c){
+  selected = {r,c,isFixed: fixed.has(r+','+c)};
+  Array.from(boardEl.children).forEach(x=>x.classList.remove('sel'));
+  const idx = r*9 + c; boardEl.children[idx].classList.add('sel');
+  const val = selected.isFixed ? solution[r][c] : values[r][c]; drawBoard(val || null); // highlight same numbers
+}
+function place(n){
+  if(!selected || selected.isFixed) return; const {r,c} = selected;
+  if(n===0){ values[r][c]=null; drawBoard(); return; }
+  if(solution[r][c]===n){ values[r][c]=n; score+=50; scoreEl.textContent=score; drawBoard(n); checkWin(); }
+  else { lives--; livesEl.textContent=lives; if(lives<=0){ saveHistory(false); alert('Game over'); startLevel(levelTag.textContent); } }
+}
+function checkWin(){
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){ if(!fixed.has(`${r},${c}`) && values[r][c]!==solution[r][c]) return; }
+  const time = Math.floor((Date.now()-startTime)/1000);
+  const finalScore = Math.max(0, 10000 - time - 200*(3-lives) + score);
+  saveHistory(true, finalScore, time); alert('Solved! Scor: '+finalScore); show('home'); updateHomeBest();
+}
+document.getElementById('eraseBtn').onclick=()=>place(0);
+document.getElementById('hintBtn').onclick=()=>{ if(!selected || selected.isFixed) return; const {r,c}=selected; values[r][c]=solution[r][c]; drawBoard(solution[r][c]); };
+document.getElementById('newBtn').onclick=()=>openLevelModal();
+for(let n=1;n<=9;n++){ const b=document.createElement('button'); b.textContent=n; b.onclick=()=>place(n); numpadEl.appendChild(b); }
+
+// History
+function saveHistory(won, score=0, time=0){ const rec = {date: new Date().toISOString(), won, score, time}; const arr = JSON.parse(localStorage.getItem('hist')||'[]'); arr.unshift(rec); localStorage.setItem('hist', JSON.stringify(arr.slice(0,50))); }
+function renderHistory(){
+  const list = document.getElementById('historyList'); const arr = JSON.parse(localStorage.getItem('hist')||'[]');
+  if(arr.length===0){ document.getElementById('histSummary').textContent = 'Nu există încă jocuri.'; list.innerHTML=''; return; }
+  const sorted = [...arr].sort((a,b)=> b.score - a.score || a.time - b.time); const best = sorted[0];
+  const wins = arr.filter(x=>x.won).length; const sum = arr.reduce((s,x)=>s+x.score,0);
+  document.getElementById('histSummary').innerHTML = `<div><strong>Jocuri:</strong> ${arr.length} • <strong>Victorii:</strong> ${wins}</div>
+     <div><strong>Top Scor:</strong> ${best.score} (${best.time}s) • <strong>Media scor:</strong> ${Math.round(sum/arr.length)}</div>`;
+  list.innerHTML = sorted.map((x,i)=>{ const d = new Date(x.date).toLocaleString(); return `<div class="entry"><div>${i+1}. ${x.won?'✅':'❌'} • Scor: <strong>${x.score}</strong> • Timp: ${x.time}s</div><div style="opacity:.7;">${d}</div></div>`; }).join('');
+}
+function updateHomeBest(){ const arr = JSON.parse(localStorage.getItem('hist')||'[]'); const best = arr.sort((a,b)=> b.score - a.score || a.time - b.time)[0]; document.getElementById('homeBest').textContent = best ? `Best: ${best.score}` : 'Best: –'; }
+updateHomeBest();
+
+// Start
+show('home');
+</script>
+</body>
+</html>
